@@ -1,0 +1,5 @@
+-- D1 tables. Apply once to the database bound as "DB".
+CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', is_admin INTEGER DEFAULT 0, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS bookings (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT, email TEXT, checkin TEXT NOT NULL, checkout TEXT NOT NULL, rooms INTEGER, status TEXT NOT NULL DEFAULT 'pending', gcal_event_id TEXT, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL, phone TEXT, dates TEXT, guests TEXT, message TEXT, emailed INTEGER DEFAULT 0, created_at INTEGER NOT NULL);

@@ -1,0 +1,8 @@
+name = "kikarnetanya"
+pages_build_output_dir = "public"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kikarnetanya-db"
+database_id = "14e027ae-5911-4d6c-923c-b0a9516d3c07"
