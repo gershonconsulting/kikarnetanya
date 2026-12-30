@@ -11,7 +11,7 @@ Same model as pelicanbaysintmaarten.com: static pages plus Cloudflare Pages Func
 Deploy: Cloudflare Pages project `kikarnetanya`, output folder `public`, no build command. Settings are in `wrangler.toml`.
 
 Variables: `ADMIN_EMAIL` (receives requests), `INQUIRY_TO` (optional), `RESEND_API_KEY`, `EMAIL_FROM`, `SITE_URL`,
-`CALENDAR_ICS_URL` or the Google OAuth set used by the Pelican Bay site. Keep all of them in Cloudflare, never in this folder.
+`CALENDAR_ICS_URL` or the Google OAuth set used by the Pelican Bay site. The public ones are in `wrangler.toml`; keep keys and calendar addresses in Cloudflare, never in this folder.
 Admin access: register on `/friends`, then set `status = 'approved', is_admin = 1` on that row of `users` in D1.
 
 Never add a `_worker.js` (it caused the Pelican Bay outage).
