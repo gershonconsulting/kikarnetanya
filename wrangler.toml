@@ -11,5 +11,5 @@ database_id = "14e027ae-5911-4d6c-923c-b0a9516d3c07"
 [vars]
 SITE_URL = "https://kikarnetanya.com"
 ADMIN_EMAIL = "contact@kikarnetanya.com"
-INQUIRY_TO = "contact@kikarnetanya.com"
+INQUIRY_TO = "support@kikarnetanya.com"
 EMAIL_FROM = "Kikar Netanya <contact@kikarnetanya.com>"
