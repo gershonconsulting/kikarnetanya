@@ -71,6 +71,7 @@
       <p class="note">Booked stays pulled from your Google Calendar. Only events you tag (e.g. #EntireHouse, #AirBNB, #HX, #Friends) count as reservations and block availability.</p>
       <div id="calres"><div class="spin">Loading…</div></div>
       <div id="untagged"></div>
+      <div id="calsync"></div>
     </div>
     <div class="card">
       <h2>Booking requests</h2>
@@ -124,6 +125,8 @@ async function load() {
 }
 
 function renderCalendar(data) {
+  const s = data.sources || {};
+  $('calsync').innerHTML = `<p class="note">Your calendar: <strong>${esc(s.calendar || '—')}</strong> · Airbnb: <strong>${esc(s.airbnb || '—')}</strong></p><p class="note">Address to add in Airbnb (keep it private): <code style="word-break:break-all">${esc(data.feed_url || '')}</code></p>`;
   const res = data.reservations || [], unt = data.untagged || [];
   if (!res.length) {
     $('calres').innerHTML = '<p class="note">No tagged reservations found. Add a tag like #EntireHouse or #AirBNB to a calendar event to see it here.</p>';

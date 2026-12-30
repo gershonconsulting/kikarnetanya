@@ -38,44 +38,55 @@ function unfoldICS(text) { return String(text).replace(/\r?\n[ \t]/g, ''); }
 function icsUnescape(s) { return String(s).replace(/\\n/gi, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\').trim(); }
 function extractTags(text) { return String(text).match(/#[A-Za-z0-9_]+/g) || []; }
 
-// Returns [{start, end, summary, tags}] with details (needs full-details ICS sharing or OAuth).
-export async function fetchCalendarEvents(env) {
+// Reads one iCal feed. extraTags are added to every event of that feed.
+async function fetchICS(url, extraTags = []) {
   const out = [];
-  if (env.CALENDAR_ICS_URL) {
-    const r = await fetch(env.CALENDAR_ICS_URL, { cf: { cacheTtl: 900, cacheEverything: true } });
-    if (r.ok) {
-      const text = unfoldICS(await r.text());
-      for (const ev of text.split('BEGIN:VEVENT').slice(1)) {
-        const s = ev.match(/DTSTART[^:\r\n]*:([0-9TZ]+)/);
-        const e = ev.match(/DTEND[^:\r\n]*:([0-9TZ]+)/);
-        const sm = ev.match(/(?:^|\r?\n)SUMMARY[^:\r\n]*:([^\r\n]*)/);
-        const ds = ev.match(/(?:^|\r?\n)DESCRIPTION[^:\r\n]*:([^\r\n]*)/);
-        if (s) {
-          const start = icsDate(s[1]);
-          const end = e ? icsDate(e[1]) : start;
-          const summary = sm ? icsUnescape(sm[1]) : '';
-          const description = ds ? icsUnescape(ds[1]) : '';
-          if (start) out.push({ start, end: end || start, summary, tags: extractTags(summary + ' ' + description) });
-        }
-      }
-    }
-    return out;
+  const r = await fetch(url, { cf: { cacheTtlByStatus: { '200-299': 900, '300-599': 0 }, cacheEverything: true } });
+  if (!r.ok) throw new Error('ics_failed');
+  const text = unfoldICS(await r.text());
+  if (!text.includes('BEGIN:VCALENDAR')) throw new Error('ics_invalid');
+  for (const ev of text.split('BEGIN:VEVENT').slice(1)) {
+    const s = ev.match(/DTSTART[^:\r\n]*:([0-9TZ]+)/);
+    const e = ev.match(/DTEND[^:\r\n]*:([0-9TZ]+)/);
+    const sm = ev.match(/(?:^|\r?\n)SUMMARY[^:\r\n]*:([^\r\n]*)/);
+    const ds = ev.match(/(?:^|\r?\n)DESCRIPTION[^:\r\n]*:([^\r\n]*)/);
+    const start = s && icsDate(s[1]);
+    if (!start) continue;
+    const summary = sm ? icsUnescape(sm[1]) : '';
+    const description = ds ? icsUnescape(ds[1]) : '';
+    out.push({ start, end: (e && icsDate(e[1])) || start, summary, tags: [...extractTags(summary + ' ' + description), ...extraTags] });
   }
-  const token = await getAccessToken(env).catch(() => null);
-  if (token && env.GOOGLE_CALENDAR_ID) {
-    const timeMin = new Date(Date.now() - 864e5).toISOString();
-    const timeMax = new Date(Date.now() + 864e5 * 400).toISOString();
-    const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(env.GOOGLE_CALENDAR_ID)}/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=${timeMin}&timeMax=${timeMax}`;
-    const r = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
-    if (r.ok) {
-      const j = await r.json();
-      for (const it of j.items || []) {
-        const start = (it.start && (it.start.date || (it.start.dateTime || '').slice(0, 10))) || null;
-        const end = (it.end && (it.end.date || (it.end.dateTime || '').slice(0, 10))) || start;
-        const summary = it.summary || '';
-        if (start) out.push({ start, end: end || start, summary, tags: extractTags(summary + ' ' + (it.description || '')) });
-      }
-    }
+  return out;
+}
+
+// Airbnb's own export: everything in it (stays and blocked nights) makes the apartment unavailable.
+export const fetchAirbnbEvents = (env) => (env.AIRBNB_ICS_URL ? fetchICS(env.AIRBNB_ICS_URL, ['#AirBNB']) : Promise.resolve([]));
+
+// Returns [{start, end, summary, tags}] from the owner's calendar and Airbnb.
+// One source failing does not hide the other.
+export async function fetchCalendarEvents(env) {
+  const r = await Promise.allSettled([fetchOwnerEvents(env), fetchAirbnbEvents(env)]);
+  return r.flatMap((x) => (x.status === 'fulfilled' ? x.value : []));
+}
+
+// The owner's Google Calendar (needs full-details ICS sharing or OAuth). Throws if it cannot be read.
+export async function fetchOwnerEvents(env) {
+  if (env.CALENDAR_ICS_URL) return fetchICS(env.CALENDAR_ICS_URL);
+  const out = [];
+  if (!env.GOOGLE_CALENDAR_ID) return out;
+  const token = await getAccessToken(env);
+  if (!token) throw new Error('google_not_configured');
+  const timeMin = new Date(Date.now() - 864e5).toISOString();
+  const timeMax = new Date(Date.now() + 864e5 * 400).toISOString();
+  const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(env.GOOGLE_CALENDAR_ID)}/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=${timeMin}&timeMax=${timeMax}`;
+  const r = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error('google_failed');
+  const j = await r.json();
+  for (const it of j.items || []) {
+    const start = (it.start && (it.start.date || (it.start.dateTime || '').slice(0, 10))) || null;
+    const end = (it.end && (it.end.date || (it.end.dateTime || '').slice(0, 10))) || start;
+    const summary = it.summary || '';
+    if (start) out.push({ start, end: end || start, summary, tags: extractTags(summary + ' ' + (it.description || '')) });
   }
   return out;
 }
